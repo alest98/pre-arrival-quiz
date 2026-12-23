@@ -2,8 +2,9 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { getAttempt, retakeAttempt, startAttempt, submitAttempt } from './attempts.ts';
-import { type BuildDeps, buildBank } from './banks/build.ts';
+import { type BuildDeps, buildBank, type LlmGenerator, type Log } from './banks/build.ts';
 import { saveBuilding } from './banks/store.ts';
+import type { Deps } from './domain.ts';
 import { AppError } from './errors.ts';
 
 const BuildingId = z.string().regex(/^[a-z0-9-]{1,64}$/, 'use lowercase letters, digits and hyphens');
@@ -23,11 +24,16 @@ const SubmitBody = z.object({
 type WithId = { Params: { id: string } };
 
 export function buildApp(
-  options: Omit<BuildDeps, 'log'> & { staffKey: string; logger?: boolean },
+  options: Deps & {
+    staffKey: string;
+    logger?: boolean;
+    /** Left out when no LLM is configured. */
+    createLlm?: ((log: Log) => LlmGenerator) | undefined;
+  },
 ): FastifyInstance {
-  const { staffKey, logger = false, ...rest } = options;
+  const { staffKey, logger = false, createLlm, ...rest } = options;
   const app = Fastify({ logger });
-  const deps: BuildDeps = { ...rest, log: app.log };
+  const deps: BuildDeps = { ...rest, log: app.log, generate: createLlm?.(app.log) };
   const { db } = deps;
 
   // Bodies are optional on some routes, so an empty JSON body is not an error.

@@ -39,7 +39,7 @@ export interface Log {
 
 export interface BuildDeps extends Deps {
   /** Missing when no LLM is configured. */
-  generate?: LlmGenerator;
+  generate?: LlmGenerator | undefined;
   log: Log;
 }
 
