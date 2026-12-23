@@ -1,4 +1,6 @@
-import type { BankQuestion, OptionId } from '../src/domain.ts';
+import { type Bank, publishBank, saveBuilding, setRulesHash } from '../src/banks/store.ts';
+import { openDatabase } from '../src/db.ts';
+import type { BankQuestion, Deps, NewQuestion, OptionId } from '../src/domain.ts';
 
 const OPTION_IDS: OptionId[] = ['a', 'b', 'c', 'd'];
 
@@ -17,4 +19,22 @@ export function makeBank(size: number, sections = 4): BankQuestion[] {
       source: 'fallback',
     };
   });
+}
+
+export function testDeps(): Deps {
+  return { db: openDatabase(':memory:'), random: Math.random, now: () => new Date() };
+}
+
+export const BUILDING = 'harbor-lofts';
+
+export function newQuestions(size: number): NewQuestion[] {
+  return makeBank(size).map(({ id: _id, ...question }) => question);
+}
+
+/** Saves the building and publishes a bank as its current one. */
+export function seedBank(deps: Deps, size = 14, hash = 'h1'): Bank {
+  saveBuilding(deps.db, { id: BUILDING, name: 'Harbor Lofts', rulesUrl: 'http://rules.test/a.md' });
+  setRulesHash(deps.db, BUILDING, hash);
+  const input = { buildingId: BUILDING, rulesHash: hash, rulesText: hash, force: false };
+  return publishBank(deps, { ...input, questions: newQuestions(size) }).bank;
 }
