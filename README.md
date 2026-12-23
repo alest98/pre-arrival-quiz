@@ -135,6 +135,7 @@ Built with Claude Code (Claude Opus 5.6), in this order: design discussion, writ
 **Who checked what**
 
 - I reviewed the design before any code was written, asked for changes to it, and approved the spec and the plan.
+- I took the quiz in the browser myself.
 - The AI ran the tests, the documented HTTP calls and the quiz page in a browser, and compared the 32 LLM questions from the last run with the house rules.
 
 ## TIME SPENT
