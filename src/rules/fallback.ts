@@ -1,4 +1,5 @@
 import { correctText, type NewQuestion, type OptionId, type Passage } from '../domain.ts';
+import { shuffle } from '../selection.ts';
 import { extractValues, type RuleValue } from './values.ts';
 
 const OPTION_IDS: OptionId[] = ['a', 'b', 'c', 'd'];
@@ -21,6 +22,54 @@ export function fallbackQuestions(passages: Passage[]): NewQuestion[] {
     });
   });
   return dropAmbiguous(questions);
+}
+
+/**
+ * Turns pairs of facts into multiple-answer questions: a true and a false version of each rule.
+ * The facts are used up, so mastering one never leads to being asked it again.
+ */
+export function combineFacts(
+  questions: NewQuestion[],
+  pairs: number,
+  random: () => number,
+): NewQuestion[] {
+  // Only sentences with one value: the others would reveal a value that is hidden elsewhere.
+  const facts = questions
+    .filter((question) => extractValues(question.passages[0]!.text).length === 1)
+    .sort((a, b) => a.passages[0]!.text.length - b.passages[0]!.text.length);
+  const usable = facts.slice(0, 2 * Math.min(pairs, Math.floor(facts.length / 2)));
+  const combined = usable.flatMap((first, i) =>
+    i % 2 === 0 ? [toMultiple([first, usable[i + 1]!], random)] : [],
+  );
+  return [...combined, ...questions.filter((question) => !usable.includes(question))];
+}
+
+function toMultiple(facts: NewQuestion[], random: () => number): NewQuestion {
+  const statements = shuffle(facts.flatMap(trueAndFalse), random);
+  const passages = facts.map((fact) => fact.passages[0]!).sort((a, b) => a.number - b.number);
+  const sections = [...new Set(passages.map((passage) => `"${passage.section}"`))];
+  return {
+    text: `${sections.join(' and ')}: which of these match the house rules as written?`,
+    type: 'multiple',
+    options: statements.map(({ text }, i) => ({ id: OPTION_IDS[i]!, text })),
+    correct: OPTION_IDS.filter((_, i) => statements[i]!.isTrue),
+    passages,
+    section: passages[0]!.section,
+    source: 'fallback',
+  };
+}
+
+/** The false version uses the option next to the right one, so its value also comes from the rules. */
+function trueAndFalse(fact: NewQuestion): { text: string; isTrue: boolean }[] {
+  const { text, section } = fact.passages[0]!;
+  const right = fact.options.findIndex((option) => option.id === fact.correct[0]);
+  const wrong = (fact.options[right + 1] ?? fact.options[right - 1])!.text;
+  const [value] = extractValues(text);
+  const changed = text.slice(0, value!.start) + wrong + text.slice(value!.start + value!.raw.length);
+  return [
+    { text: `${section}: ${text}`, isTrue: true },
+    { text: `${section}: ${changed}`, isTrue: false },
+  ];
 }
 
 /** Repeated sentences, such as "The fee is $30" and "The fee is $50", can't be told apart. */

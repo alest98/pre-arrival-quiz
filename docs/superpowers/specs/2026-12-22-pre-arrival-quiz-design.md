@@ -137,6 +137,12 @@ Fill-in-the-blank questions built by code, used when the LLM is not configured, 
 - Skip a fact that a kept LLM question already covers: same passage and same value in a correct option.
 - When more candidates exist than needed, take them evenly across sections.
 
+**Multiple-answer questions.** When a bank has no LLM questions, pairs of facts are combined into "which of these match the house rules as written?". The options are a true and a false version of each fact, shuffled once.
+
+- Only sentences with a single price or time are combined, shortest first.
+- Combined facts are not also asked on their own, so a mastered fact is never repeated.
+- Up to 3 pairs are combined, and only while the bank keeps at least 6 questions and the same number of guaranteed attempts. Harbor Lofts gets 13 questions, 1 of them combined; Pine Court gets 9, 3 of them combined.
+
 Restrictions such as "no pets" are left out, because their wrong options would have to be invented.
 
 ### 5.7 Publish
@@ -176,7 +182,7 @@ A retake link for an active attempt returns that attempt. One for a passed attem
 
 ### 6.3 Choosing questions
 
-- **First attempt:** 6 questions, spread across sections, chosen at random within them.
+- **First attempt:** 6 questions, spread across sections, chosen at random within them. It always includes a multiple-answer question if the bank has one.
 - **Retake:** missed questions first, then unseen ones spread across sections, up to 6. Mastered questions are never eligible.
 - A question's latest result decides whether it is missed or mastered.
 

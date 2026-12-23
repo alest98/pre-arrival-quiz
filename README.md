@@ -15,7 +15,7 @@ The LLM runs only when staff build a bank. Guests never wait for it, and an outa
 
 ## HOW TO RUN
 
-Needs Node 24 or later (built and tested on Node 26). There is nothing else to install: the database is Node's built-in SQLite.
+Needs Node 24 or later (tested on 24 and 26). There is nothing else to install: the database is Node's built-in SQLite.
 
 ```sh
 npm install
@@ -96,6 +96,7 @@ Staff routes need the `X-Staff-Key` header. Request and response examples, the d
 - **Sending the quiz:** staff get the link, and delivering it is left to existing guest messages.
 - **Job queue:** building a bank holds the request open while the LLM works.
 - **Automatic checks for changed rules:** staff trigger each rebuild.
+- **A choice of question-generation strategies** (by section, by risk, by past mistakes): there is one, which covers as many sections as possible. Only retakes use past mistakes, by asking missed questions first.
 - **LLM tracing (Langfuse):** calls are logged with model, duration and outcome.
 - **Fallback questions about restrictions** such as "no pets": their wrong options would have to be invented.
 - **Staff review of questions:** nobody approves a bank before guests see it. This is what I would build next, because the LLM checks still let some bad questions through (see below).
@@ -107,7 +108,7 @@ Staff routes need the `X-Staff-Key` header. Request and response examples, the d
 - All staff share one key. There are no roles, rate limits or audit log.
 - SQLite means a single server.
 - The second LLM check reduces unsupported questions but cannot guarantee there are none. In the last real run, each building got 16 LLM questions in about 3 seconds. Compared with the rules, 31 of the 32 were right. The wrong one asks which vehicles can't use the garage and marks "taller than 2.5 m" as incorrect, although the limit is 2.0 m. In an earlier run, the check did catch a wrong answer about the day Pine Court's pool closes.
-- The LLM writes few multiple-answer questions: one of those 32. Some banks have none, and fallback questions never do.
+- The LLM writes few multiple-answer questions: one of those 32, and some LLM banks have none. Banks built without an LLM get up to three, but only if that doesn't cost guests a guaranteed attempt: Harbor Lofts gets one and Pine Court three. A first attempt always includes one if the bank has any.
 - Some Markdown, such as tables, is not cleaned up in question text.
 - The quiz page has no automated tests in this repository beyond being served. It was checked in a real browser with a one-off script.
 - Automated tests use simulated LLM replies, including malformed ones, timeouts and disagreements between the two checks. Real output was checked in a few runs on one provider.

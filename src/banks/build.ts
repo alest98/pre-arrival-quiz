@@ -1,6 +1,6 @@
 import { correctText, type Deps, type NewQuestion, type Passage } from '../domain.ts';
 import { AppError } from '../errors.ts';
-import { fallbackQuestions } from '../rules/fallback.ts';
+import { combineFacts, fallbackQuestions } from '../rules/fallback.ts';
 import { fetchRules } from '../rules/fetch.ts';
 import { splitPassages } from '../rules/passages.ts';
 import { numbersIn } from '../rules/values.ts';
@@ -17,6 +17,7 @@ import {
 const MAX_QUESTIONS = 16;
 const TARGET_QUESTIONS = 14;
 const MIN_QUESTIONS = 6;
+const MAX_COMBINED = 3;
 
 /** How many LLM questions each check dropped. */
 export interface Rejected {
@@ -79,7 +80,11 @@ export async function buildBank(
 
   const passages = splitPassages(rules.text);
   const { questions: llm, rejected } = await generateWithLlm(deps, passages, rules.text);
-  const questions = topUp(spreadAcrossSections(llm, MAX_QUESTIONS), fallbackQuestions(passages));
+  const fallback = fallbackQuestions(passages);
+  const questions =
+    llm.length > 0
+      ? topUp(spreadAcrossSections(llm, MAX_QUESTIONS), fallback)
+      : fallbackOnly(fallback, deps.random);
   if (questions.length < MIN_QUESTIONS) {
     log.warn({ buildingId, valid: questions.length, rejected }, 'not enough questions');
     throw new AppError(
@@ -115,6 +120,21 @@ async function generateWithLlm(
     log.warn({ reason: String(error) }, 'LLM unavailable, using fallback questions');
     return { questions: [], rejected: NONE_REJECTED };
   }
+}
+
+/** Adds multiple-answer questions as long as they don't cost the guest a guaranteed attempt. */
+function fallbackOnly(facts: NewQuestion[], random: () => number): NewQuestion[] {
+  const chosen = spreadAcrossSections(facts, TARGET_QUESTIONS);
+  const size = chosen.length;
+  let pairs = 0;
+  while (
+    pairs < MAX_COMBINED &&
+    size - pairs > MIN_QUESTIONS &&
+    guaranteedAttempts(size - pairs - 1) === guaranteedAttempts(size)
+  ) {
+    pairs++;
+  }
+  return combineFacts(chosen, pairs, random);
 }
 
 function topUp(llm: NewQuestion[], fallback: NewQuestion[]): NewQuestion[] {

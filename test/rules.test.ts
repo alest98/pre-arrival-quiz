@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'vitest';
-import { fallbackQuestions } from '../src/rules/fallback.ts';
+import { combineFacts, fallbackQuestions } from '../src/rules/fallback.ts';
 import { splitPassages } from '../src/rules/passages.ts';
 import { extractValues, numbersIn } from '../src/rules/values.ts';
 
@@ -145,4 +145,31 @@ test('euros and pounds work, and wrong options share the currency', () => {
     expect(q.options.map((o) => o.text)).toEqual(['€10', '€20', '€30', '€40']);
   }
   expect(extractValues('It costs €40,50.')).toEqual([]);
+});
+
+test('two facts become one question with a true and a false version of each', () => {
+  const combined = combineFacts(questionsOf('harbor-lofts'), 1, Math.random);
+  expect(combined).toHaveLength(13);
+  const question = combined.find((q) => q.type === 'multiple')!;
+  expect(question.source).toBe('fallback');
+  expect(question.passages.map((p) => p.text)).toEqual([
+    'Check-in opens at 4:00 PM.',
+    'Check-out is at 11:00 AM.',
+  ]);
+  expect(question.options.map((o) => o.id)).toEqual(['a', 'b', 'c', 'd']);
+  const textOf = (ids: string[]) => question.options.filter((o) => ids.includes(o.id)).map((o) => o.text);
+  expect(textOf(question.correct).sort()).toEqual([
+    'Check-in and check-out: Check-in opens at 4:00 PM.',
+    'Check-in and check-out: Check-out is at 11:00 AM.',
+  ]);
+  expect(question.options.map((o) => o.text)).toContain(
+    'Check-in and check-out: Check-in opens at 8:00 PM.',
+  );
+});
+
+test('facts from sentences with a hidden value are not combined', () => {
+  const combined = combineFacts(questionsOf('harbor-lofts'), 5, Math.random);
+  const passages = combined.filter((q) => q.type === 'multiple').flatMap((q) => q.passages);
+  expect(passages).toHaveLength(10);
+  expect(passages.some((p) => p.text.includes('Late check-out'))).toBe(false);
 });

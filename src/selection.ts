@@ -21,7 +21,10 @@ export function chooseQuestions(
 ): BankQuestion[] {
   const eligible = shuffle(eligibleQuestions(bank, history), random);
   const missed = eligible.filter((q) => history.has(q.id)).slice(0, ATTEMPT_SIZE);
+  // The spread always takes its first item, so guests meet a multiple-answer question if there is one.
   const unseen = eligible.filter((q) => !history.has(q.id));
+  const multiple = unseen.findIndex((q) => q.type === 'multiple');
+  if (multiple > 0) unseen.unshift(...unseen.splice(multiple, 1));
   const chosen = [...missed, ...spreadAcrossSections(unseen, ATTEMPT_SIZE - missed.length)];
   return chosen.sort(byDocumentOrder);
 }

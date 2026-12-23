@@ -52,3 +52,13 @@ test('spread takes one per section before repeating a section', () => {
   const items = ['A', 'A', 'A', 'B', 'C'].map((section, i) => ({ section, i }));
   expect(spreadAcrossSections(items, 4).map((x) => x.i)).toEqual([0, 3, 4, 1]);
 });
+
+test('a first attempt always includes a multiple-answer question if the bank has one', () => {
+  const bank = makeBank(14);
+  bank[7]!.type = 'multiple';
+  for (let i = 0; i < 30; i++) {
+    const chosen = chooseQuestions(bank, new Map(), Math.random);
+    expect(ids(chosen)).toContain('q8');
+    expect(new Set(chosen.map((q) => q.section)).size).toBe(4);
+  }
+});

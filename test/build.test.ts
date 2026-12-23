@@ -27,9 +27,10 @@ const useLlm = (questions: NewQuestion[]) => {
 };
 
 test.each([
-  ['harbor-lofts', 14, 3],
-  ['pine-court', 12, 2],
-])('builds %s without an LLM', async (id, questionCount, guaranteedAttempts) => {
+  // 14 facts, 2 of them combined; 12 facts, 6 of them combined
+  ['harbor-lofts', 13, 3, 1],
+  ['pine-court', 9, 2, 3],
+])('builds %s without an LLM', async (id, questionCount, guaranteedAttempts, multiple) => {
   expect(await build(id)).toMatchObject({
     created: true,
     version: 1,
@@ -39,7 +40,18 @@ test.each([
     sources: { llm: 0, fallback: questionCount },
     rejected: { schema: 0, evidence: 0, verifier: 0 },
   });
-  expect(currentBank(deps.db, id)!.questions).toHaveLength(questionCount);
+  const { questions } = currentBank(deps.db, id)!;
+  expect(questions).toHaveLength(questionCount);
+  expect(questions.filter((q) => q.type === 'multiple')).toHaveLength(multiple);
+  // Staff can tell questions apart by their text, and no fact is asked twice.
+  expect(new Set(questions.map((q) => q.text)).size).toBe(questionCount);
+  const facts = questions.flatMap((q) =>
+    q.type === 'multiple' ? q.passages.map((p) => p.text) : [q.text],
+  );
+  expect(new Set(facts).size).toBe(facts.length);
+  const combined = questions.filter((q) => q.type === 'multiple').flatMap((q) => q.passages);
+  const single = questions.filter((q) => q.type === 'single').flatMap((q) => q.passages);
+  for (const passage of combined) expect(single).not.toContainEqual(passage);
 });
 
 test('unchanged rules reuse the bank without calling the LLM again', async () => {
@@ -93,7 +105,7 @@ test('an LLM failure falls back', async () => {
   deps.generate = async () => {
     throw new Error('LLM down');
   };
-  expect(await build()).toMatchObject({ sources: { llm: 0, fallback: 14 } });
+  expect(await build()).toMatchObject({ sources: { llm: 0, fallback: 13 } });
   expect(deps.log.warn).toHaveBeenCalled();
 });
 
