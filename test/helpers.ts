@@ -1,3 +1,4 @@
+import type { Answer } from '../src/attempts.ts';
 import { type Bank, publishBank, saveBuilding, setRulesHash } from '../src/banks/store.ts';
 import { openDatabase } from '../src/db.ts';
 import type { BankQuestion, Deps, NewQuestion, OptionId } from '../src/domain.ts';
@@ -38,3 +39,12 @@ export function seedBank(deps: Deps, size = 14, hash = 'h1'): Bank {
   const input = { buildingId: BUILDING, rulesHash: hash, rulesText: hash, force: false };
   return publishBank(deps, { ...input, questions: newQuestions(size) }).bank;
 }
+
+/** Answers the first `wrong` questions incorrectly and the rest correctly. */
+export function answer(view: { questions: { questionId: string }[] }, wrong: number): Answer[] {
+  return view.questions.map(({ questionId }, i) => ({
+    questionId,
+    selected: [i < wrong ? 'b' : 'a'],
+  }));
+}
+
