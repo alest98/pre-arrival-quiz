@@ -83,3 +83,13 @@ test('numbers match across formats', () => {
   expect(numbersIn('No one may enter', 'option').size).toBe(0);
   expect(numbersIn('one free space', 'evidence')).toEqual(new Set(['n:1']));
 });
+
+test('amounts with thousands separators and cents are read whole', () => {
+  const values = extractValues('Fines are $1,000 or $1,250.50, plus $12.5.');
+  expect(values.map((v) => [v.label, v.sort])).toEqual([
+    ['$1,000', 1000],
+    ['$1,250.50', 1250.5],
+    ['$12.5', 12.5],
+  ]);
+  expect(numbersIn('$1000', 'option')).toEqual(numbersIn('$1,000', 'evidence'));
+});

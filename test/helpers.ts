@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import type { Answer } from '../src/attempts.ts';
 import { type Bank, publishBank, saveBuilding, setRulesHash } from '../src/banks/store.ts';
 import { openDatabase } from '../src/db.ts';
@@ -48,3 +51,29 @@ export function answer(view: { questions: { questionId: string }[] }, wrong: num
   }));
 }
 
+
+export interface RulesServer {
+  url(name: string): string;
+  set(name: string, body: string, status?: number): void;
+  close(): Promise<void>;
+}
+
+/** Serves the two provided rule files on localhost; `set` overrides a response. */
+export async function serveRules(): Promise<RulesServer> {
+  const responses = new Map<string, { status: number; body: string }>();
+  for (const name of ['harbor-lofts', 'pine-court']) {
+    const body = readFileSync(`docs/house-rules-${name}.md`, 'utf8');
+    responses.set(`/${name}`, { status: 200, body });
+  }
+  const server = createServer((request, reply) => {
+    const { status, body } = responses.get(request.url!) ?? { status: 404, body: '' };
+    reply.writeHead(status, { 'content-type': 'text/plain; charset=utf-8' }).end(body);
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address() as AddressInfo;
+  return {
+    url: (name) => `http://127.0.0.1:${port}/${name}`,
+    set: (name, body, status = 200) => void responses.set(`/${name}`, { status, body }),
+    close: () => new Promise((resolve) => void server.close(() => resolve())),
+  };
+}

@@ -12,8 +12,9 @@ export interface RuleValue {
 }
 
 const TIME = String.raw`\d{1,2}(?::\d{2})?\s?[AP]M`;
+const NUMBER = String.raw`\d+(?:,\d{3})*(?:\.\d+)?`;
 const VALUE = new RegExp(
-  String.raw`(?<range>${TIME}\s(?:to|and)\s${TIME})|(?<time>${TIME})|(?<money>\$\d+(?:\.\d{2})?)`,
+  String.raw`(?<range>${TIME}\s(?:to|and)\s${TIME})|(?<time>${TIME})|(?<money>[$]${NUMBER})`,
   'g',
 );
 const ANY_TIME = /(\d{1,2})(?::(\d{2}))?\s?([AP])M|\b(\d{1,2}):(\d{2})\b/gi;
@@ -27,7 +28,7 @@ export function extractValues(text: string): RuleValue[] {
     const raw = match[0];
     const start = match.index;
     if (match.groups!.money) {
-      const amount = Number(raw.slice(1));
+      const amount = toNumber(raw.slice(1));
       return { type: 'money', raw, label: raw, start, sort: amount, key: `money:${amount}` };
     }
     const times = raw.match(new RegExp(TIME, 'g'))!;
@@ -48,12 +49,18 @@ export function numbersIn(text: string, side: 'evidence' | 'option'): Set<string
     found.add(`t:${toMinutes(time)}`);
     return ' ';
   });
-  for (const [number] of rest.matchAll(/\d+(?:\.\d+)?/g)) found.add(`n:${Number(number)}`);
+  for (const [number] of rest.matchAll(new RegExp(NUMBER, 'g'))) {
+    found.add(`n:${toNumber(number)}`);
+  }
   for (const [word] of rest.toLowerCase().matchAll(/[a-z]+/g)) {
     const value = NUMBER_WORDS.indexOf(word) + 1;
     if (value > 1 || (value === 1 && side === 'evidence')) found.add(`n:${value}`);
   }
   return found;
+}
+
+function toNumber(text: string): number {
+  return Number(text.replaceAll(',', ''));
 }
 
 function toMinutes(time: string): number {
