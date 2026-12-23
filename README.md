@@ -127,8 +127,11 @@ Built with Claude Code (Claude Opus 5.6), in this order: design discussion, writ
 - The second LLM check first rejected 16 of 18 mostly good questions, because its prompt did not say that a different price or time counts as contradicted.
 - Vitest failed in VS Code terminals on Windows because of a lowercase drive letter. The first fix did not work; `scripts/test.ts` does.
 
-**Checked by hand:** _to be completed by Alejandro_
+**Who checked what**
+
+- I reviewed the design before any code was written, asked for changes to it, and approved the spec and the plan.
+- The AI ran the tests and the documented HTTP calls, and compared the 32 LLM questions from the last run with the house rules.
 
 ## TIME SPENT
 
-_To be completed by Alejandro_
+About 2.5 hours.
