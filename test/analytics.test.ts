@@ -82,6 +82,19 @@ test('questions first seen in a retake count in neither figure', () => {
   expect(report().questions).toHaveLength(6);
 });
 
+test('a question missed again in retakes is listed even if no first attempt asked it', () => {
+  seedBank(deps, 14);
+  const first = take('A', (_id, position) => position <= 3);
+  const second = take('A', () => true);
+  take('A', () => true);
+  const id = second.ids.find((other) => !first.ids.includes(other))!;
+  expect(row(id)).toMatchObject({
+    firstAttempt: { asked: 0, missed: 0, rate: null },
+    retake: { askedAgain: 1, missedAgain: 1, rate: 1 },
+  });
+  expect(report().questions.at(-1)!.firstAttempt.rate).toBeNull();
+});
+
 test('active attempts and older banks are ignored', () => {
   seedBank(deps, 6, 'h1');
   take('A', () => true);

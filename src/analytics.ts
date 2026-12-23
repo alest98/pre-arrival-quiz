@@ -76,7 +76,7 @@ export function mostMissed(db: DatabaseSync, buildingId: string) {
               SUM(r.seen_before AND r.is_missed) AS missedAgain
        FROM results r JOIN bank_questions k ON k.id = r.id
        GROUP BY r.id
-       HAVING asked > 0
+       HAVING asked > 0 OR askedAgain > 0
        ORDER BY 1.0 * missed / asked DESC, asked DESC, k.rowid`,
     )
     .all(bank.id)

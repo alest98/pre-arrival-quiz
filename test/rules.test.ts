@@ -93,3 +93,56 @@ test('amounts with thousands separators and cents are read whole', () => {
   ]);
   expect(numbersIn('$1000', 'option')).toEqual(numbersIn('$1,000', 'evidence'));
 });
+
+const fallbackFor = (markdown: string) => fallbackQuestions(splitPassages(markdown));
+
+test('identical sentences with different answers are never asked', () => {
+  const questions = fallbackFor(`## Pets
+Dogs are welcome. The fee is $30 per stay. Cats are welcome. The fee is $50 per stay.
+## Fees
+A lost key costs $60. Late check-out costs $80.`);
+  expect(questions.map((q) => q.section)).toEqual(['Fees', 'Fees']);
+});
+
+test('a repeated rule is asked once', () => {
+  const rule = 'A lost key costs $60.';
+  const questions = fallbackFor(`${rule} ${rule} Parking costs $10. Towels cost $20. Pets cost $30.`);
+  expect(questions.filter((q) => q.text.includes('lost key'))).toHaveLength(1);
+});
+
+test('times are read in common 12-hour formats and shown in one format', () => {
+  const [question] = fallbackFor(
+    'Check-in opens at 4:00 pm. Check-out is at 11 a.m. today. The pool closes at 9:00 p.m. The gym closes at 10PM.',
+  );
+  expect(question!.options.map((o) => o.text)).toEqual([
+    '11:00 AM',
+    '4:00 PM',
+    '9:00 PM',
+    '10:00 PM',
+  ]);
+  expect(question!.correct).toEqual(['b']);
+});
+
+test('ranges may use a dash, and "and" only makes a range after "between"', () => {
+  const labels = (text: string) => extractValues(text).map((v) => v.label);
+  expect(labels('Open 9 AM - 5 PM.')).toEqual(['9:00 AM – 5:00 PM']);
+  expect(labels('Open 9 AM–5 PM.')).toEqual(['9:00 AM – 5:00 PM']);
+  expect(labels('Open between 9 AM and 5 PM.')).toEqual(['9:00 AM – 5:00 PM']);
+  expect(labels('Cleaned at 9 AM and 5 PM.')).toEqual(['9:00 AM', '5:00 PM']);
+});
+
+test('words that merely start like a time are not times', () => {
+  expect(extractValues('Do not exceed 15 AMPS.')).toEqual([]);
+  expect(numbersIn('4 amplified speakers', 'option')).toEqual(new Set(['n:4']));
+});
+
+test('euros and pounds work, and wrong options share the currency', () => {
+  const questions = fallbackFor(
+    'Parking costs €10. Pets cost 20 €. Keys cost €30. Smoking costs €40. A towel costs £5.',
+  );
+  expect(questions).toHaveLength(4);
+  for (const q of questions) {
+    expect(q.options.map((o) => o.text)).toEqual(['€10', '€20', '€30', '€40']);
+  }
+  expect(extractValues('It costs €40,50.')).toEqual([]);
+});

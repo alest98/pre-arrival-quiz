@@ -1,6 +1,6 @@
 # Pre-arrival quiz: design
 
-Status: approved. Sections 5.1 and 5.6 were refined while planning. Items marked **[call]** are details settled while writing this document, not discussed beforehand.
+Status: approved. Sections 5.1 and 5.6 were refined while planning; 5.1, 5.6, 9 and 10 after the final code review. Items marked **[call]** are details settled while writing this document, not discussed beforehand.
 
 ## 1. Intent
 
@@ -79,6 +79,7 @@ Staff trigger this and wait for the response.
 
 - 10-second timeout and 200 KB limit **[call]**.
 - On failure, return `RULES_UNREACHABLE` and change nothing. An HTML page counts as a failure, since it usually means a GitHub page link was used instead of the raw file.
+- If the rules URL was changed during the download, return `RULES_URL_CHANGED` and change nothing.
 - On success, hash the text (SHA-256, with line endings normalized) and save it as the building's current rules hash.
 - If a bank already exists for that hash, return it without calling the LLM.
 - `force: true` rebuilds for unchanged rules only while the current bank has no attempts. This is checked at the start and again in the publish transaction. Otherwise a rebuild would let guests bypass the pass and attempt limits.
@@ -125,7 +126,8 @@ This is an extra check, not a guarantee: a model can make the same mistake twice
 
 Fill-in-the-blank questions built by code, used when the LLM is not configured, when it fails, or when fewer than 14 LLM questions survive.
 
-- Covers three types only: amounts of money, single clock times and time ranges.
+- Covers three types only: amounts of money (`$`, `€`, `£`), single 12-hour times and time ranges. 24-hour times are not read, because `8:00` alone is ambiguous.
+- Drop questions that read the same but have different answers, such as two sentences saying "The fee is ____" in one section.
 - The question names the section and shows the sentence with one value blanked, asking which value completes the rule as written. Any other price or time in that sentence is hidden as `[…]`, so one question cannot give away another's answer.
 - Time ranges are all shown in one format (`9:00 AM – 10:00 PM`), so wording does not reveal the answer.
 - The three wrong options are other values of the same type from the same rules, choosing the closest ones. Options are sorted by value.
@@ -258,7 +260,7 @@ Staff routes require an `X-Staff-Key` header and return 401 `UNAUTHORIZED` witho
 | Endpoint | Access | Success | Errors |
 |---|---|---|---|
 | `PUT /v1/buildings/:id` | Staff | 200 | 422 `VALIDATION_FAILED` |
-| `POST /v1/buildings/:id/banks` | Staff | 201 new, 200 existing | 404, 409 `BANK_IN_USE`, 422 `NOT_ENOUGH_QUESTIONS`, 502 `RULES_UNREACHABLE` |
+| `POST /v1/buildings/:id/banks` | Staff | 201 new, 200 existing | 404, 409 `BANK_IN_USE` or `RULES_URL_CHANGED`, 422 `NOT_ENOUGH_QUESTIONS`, 502 `RULES_UNREACHABLE` |
 | `POST /v1/attempts` | Staff | 201 new, 200 active one | 404, 409 (section 6.2) |
 | `GET /v1/attempts/:id` | Guest | 200 | 404 |
 | `POST /v1/attempts/:id/submit` | Guest | 200 | 404, 422 `INVALID_ANSWERS` |
@@ -322,6 +324,7 @@ Figures are calculated from submitted attempts on the current bank. There are no
 
 - Retakes are kept apart because they repeat missed questions on purpose and would inflate the miss rate.
 - Unseen questions first asked in a retake count in neither figure.
+- A question asked only in retakes has no miss rate (`null`) and is listed last.
 - Sort by miss rate, then by times asked. Counts are always shown so small samples are visible.
 
 **What the front desk does with it:** clarify the most-missed rules in pre-arrival messages, and reword those still missed after a retake.

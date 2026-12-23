@@ -1,9 +1,9 @@
-import type { Deps, NewQuestion, Passage } from '../domain.ts';
+import { correctText, type Deps, type NewQuestion, type Passage } from '../domain.ts';
 import { AppError } from '../errors.ts';
 import { fallbackQuestions } from '../rules/fallback.ts';
 import { fetchRules } from '../rules/fetch.ts';
 import { splitPassages } from '../rules/passages.ts';
-import { extractValues } from '../rules/values.ts';
+import { numbersIn } from '../rules/values.ts';
 import { guaranteedAttempts, spreadAcrossSections } from '../selection.ts';
 import {
   assertRebuildAllowed,
@@ -62,7 +62,15 @@ export async function buildBank(
 ): Promise<BuildResult> {
   const { db, log } = deps;
   const { buildingId, force } = input;
-  const rules = await fetchRules(getBuilding(db, buildingId).rulesUrl);
+  const { rulesUrl } = getBuilding(db, buildingId);
+  const rules = await fetchRules(rulesUrl);
+  if (getBuilding(db, buildingId).rulesUrl !== rulesUrl) {
+    throw new AppError(
+      409,
+      'RULES_URL_CHANGED',
+      'The rules URL changed while the bank was being built. Build it again.',
+    );
+  }
   setRulesHash(db, buildingId, rules.hash);
 
   const existing = latestBank(db, buildingId, rules.hash);
@@ -78,7 +86,7 @@ export async function buildBank(
       422,
       'NOT_ENOUGH_QUESTIONS',
       `Only ${questions.length} valid questions could be made; ${MIN_QUESTIONS} are needed. ` +
-        'Add specific rules, such as times and prices, or check the LLM settings.',
+        'Add specific rules, such as times (4:00 PM) and prices ($40), or check the LLM settings.',
       { valid: questions.length, required: MIN_QUESTIONS, rejected },
     );
   }
@@ -115,17 +123,12 @@ function topUp(llm: NewQuestion[], fallback: NewQuestion[]): NewQuestion[] {
   return [...llm, ...spreadAcrossSections(uncovered, missing)];
 }
 
-/** Same passage, and the fallback answer appears in one of the kept question's correct options. */
+/** Same passage, and the kept question's correct options contain the fallback answer's values. */
 function coversSameFact(kept: NewQuestion, fallback: NewQuestion): boolean {
   const passage = fallback.passages[0]!.number;
   if (!kept.passages.some((p) => p.number === passage)) return false;
-  const answers = correctTexts(fallback);
-  const keptValues = correctTexts(kept).flatMap(extractValues);
-  return keptValues.some((value) => answers.includes(value.label));
-}
-
-function correctTexts(question: NewQuestion): string[] {
-  return question.options.filter((o) => question.correct.includes(o.id)).map((o) => o.text);
+  const covered = numbersIn(correctText(kept), 'option');
+  return numbersIn(correctText(fallback), 'option').isSubsetOf(covered);
 }
 
 function describe(bank: Bank, created: boolean, rejected: Rejected): BuildResult {

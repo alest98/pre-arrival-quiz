@@ -26,6 +26,12 @@ export interface NewQuestion {
   source: 'llm' | 'fallback';
 }
 
+/** The correct options' text. */
+export function correctText(question: Pick<NewQuestion, 'options' | 'correct'>): string {
+  const correct = question.options.filter((option) => question.correct.includes(option.id));
+  return correct.map((option) => option.text).join(' ; ');
+}
+
 export interface BankQuestion extends NewQuestion {
   id: string;
 }

@@ -1,4 +1,4 @@
-import type { NewQuestion, OptionId, Passage } from '../domain.ts';
+import { correctText, type NewQuestion, type OptionId, type Passage } from '../domain.ts';
 import { extractValues, type RuleValue } from './values.ts';
 
 const OPTION_IDS: OptionId[] = ['a', 'b', 'c', 'd'];
@@ -12,7 +12,7 @@ export function fallbackQuestions(passages: Passage[]): NewQuestion[] {
   const allValues = new Map(
     passages.flatMap((p) => extractValues(p.text)).map((value) => [value.key, value]),
   );
-  return passages.flatMap((passage) => {
+  const questions = passages.flatMap((passage) => {
     const values = extractValues(passage.text);
     return values.flatMap((value) => {
       if (UNCLEAR_SUBJECT.test(passage.text.slice(0, value.start))) return [];
@@ -20,6 +20,14 @@ export function fallbackQuestions(passages: Passage[]): NewQuestion[] {
       return wrong.length < 3 ? [] : [toQuestion(passage, values, value, wrong)];
     });
   });
+  return dropAmbiguous(questions);
+}
+
+/** Repeated sentences, such as "The fee is $30" and "The fee is $50", can't be told apart. */
+function dropAmbiguous(questions: NewQuestion[]): NewQuestion[] {
+  return [...Map.groupBy(questions, (question) => question.text).values()].flatMap((same) =>
+    new Set(same.map(correctText)).size === 1 ? same.slice(0, 1) : [],
+  );
 }
 
 function closestValues(answer: RuleValue, inSentence: RuleValue[], all: RuleValue[]): RuleValue[] {

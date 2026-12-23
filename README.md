@@ -94,6 +94,7 @@ Staff routes need the `X-Staff-Key` header. Request and response examples, the d
 - **Automatic checks for changed rules:** staff trigger each rebuild.
 - **LLM tracing (Langfuse):** calls are logged with model, duration and outcome.
 - **Fallback questions about restrictions** such as "no pets": their wrong options would have to be invented.
+- **Fallback questions in every format:** it reads 12-hour times and prices in $, € and £. Rules with 24-hour times or other currencies need the LLM.
 
 **Still a proof of concept**
 
@@ -101,6 +102,7 @@ Staff routes need the `X-Staff-Key` header. Request and response examples, the d
 - All staff share one key. There are no roles, rate limits or audit log.
 - SQLite means a single server.
 - The second LLM check reduces unsupported questions but cannot guarantee there are none.
+- Some Markdown, such as tables, is not cleaned up in question text.
 - **Real LLM output has not been tested.** The LLM code is tested only against simulated replies, including malformed ones, timeouts and disagreements between the two checks.
 
 ## AI LOG
@@ -118,6 +120,7 @@ Built with Claude Code (Claude Opus 5.6), in this order: design discussion, writ
 - Fallback questions could give away each other's answers when a sentence held two values. The other value is now hidden.
 - `$1,000` was read as `$1`. Found on re-reading, then fixed with a test.
 - The most-missed ranking was sorted wrongly because of an ambiguous SQL name. A test caught it.
+- A separate AI review of the finished code found no critical problems. It did find that the fallback could ask identical questions with different answers when a section repeats a sentence, and could repeat a fact the LLM had already covered. Both were fixed with tests, along with four smaller problems.
 - Vitest failed in VS Code terminals on Windows because of a lowercase drive letter. The first fix did not work; `scripts/test.ts` does.
 
 **Checked by hand:** _to be completed by Alejandro_

@@ -123,6 +123,7 @@ test.each([
   ['missing page', 'gone', 404, /404/],
   ['page over 200 KB', 'x'.repeat(200 * 1024 + 1), 200, /200 KB/],
   ['HTML page', '\n<!DOCTYPE html><html></html>', 200, /raw/i],
+  ['HTML page over 200 KB', `<!DOCTYPE html>${'x'.repeat(300 * 1024)}`, 200, /raw/i],
 ])('unreachable rules change nothing: %s', async (_name, body, status, message) => {
   const { bankId } = await build();
   rules.set('harbor-lofts', body, status);
@@ -158,4 +159,24 @@ test('two builds at once make one bank', async () => {
   const [a, b] = await Promise.all([build(), build()]);
   expect(a!.bankId).toBe(b!.bankId);
   expect([a!.created, b!.created].sort()).toEqual([false, true]);
+});
+
+test.each(['9 AM to 10 PM', '9:00 am - 10:00 pm', '9 AM and 10 PM'])(
+  'the top-up recognizes a covered fact written as "%s"',
+  async (written) => {
+    const [question] = llmQuestions(1);
+    question!.passages = [{ number: 13, section: 'Guests and visitors', text: 'Visitors' }];
+    question!.options[0]!.text = written;
+    useLlm([question!]);
+    await build();
+    const { questions } = currentBank(deps.db, 'harbor-lofts')!;
+    expect(questions.filter((q) => q.passages[0]!.number === 13)).toHaveLength(1);
+  },
+);
+
+test('a rules URL changed during a build does not bring the old rules back', async () => {
+  const building = build();
+  saveBuilding(deps.db, { id: 'harbor-lofts', name: 'x', rulesUrl: rules.url('pine-court') });
+  await expect(building).rejects.toThrow(failure(409, 'RULES_URL_CHANGED'));
+  expect(currentBank(deps.db, 'harbor-lofts')).toBeUndefined();
 });
