@@ -4,7 +4,7 @@ import { type Bank, currentBank } from './banks/store.ts';
 import { transaction } from './db.ts';
 import type { Deps, NewQuestion, Option, OptionId, Passage } from './domain.ts';
 import { AppError } from './errors.ts';
-import { finalScore, isPassed, MAX_SCORE, scoreQuestion, weightAt } from './scoring.ts';
+import { finalScore, isPassed, MAX_SCORE, roundTo, scoreQuestion, weightAt } from './scoring.ts';
 import {
   chooseQuestions,
   eligibleQuestions,
@@ -135,7 +135,7 @@ export function getAttempt(db: DatabaseSync, attemptId: string): AttemptView {
       status: 'active',
       questions: questions.map(({ correct: _correct, passages: _passages, ...q }) => ({
         ...q,
-        weight: round(q.weight, 4),
+        weight: roundTo(q.weight, 4),
       })),
     };
   }
@@ -146,14 +146,14 @@ export function getAttempt(db: DatabaseSync, attemptId: string): AttemptView {
   return {
     ...header,
     status: 'submitted',
-    finalScore: round(total),
+    finalScore: roundTo(total, 2),
     maxScore: MAX_SCORE,
     percent: Math.round((total / MAX_SCORE) * 100),
     passed: attempt.passed === 1,
     questions: questions.map(({ passages, ...q }, i) => ({
       ...q,
-      weight: round(q.weight, 4),
-      score: round(answers[i]!.score as number),
+      weight: roundTo(q.weight, 4),
+      score: roundTo(answers[i]!.score as number, 2),
       missed: answers[i]!.missed === 1,
       selected: JSON.parse(answers[i]!.selected as string),
       rule: passages.map((p) => p.text),
@@ -303,8 +303,4 @@ function invalidAnswers(message: string): AppError {
 
 function alreadyPassed(): AppError {
   return new AppError(409, 'ALREADY_PASSED', 'This guest has already passed the quiz.');
-}
-
-function round(value: number, decimals = 2): number {
-  return Number(value.toFixed(decimals));
 }

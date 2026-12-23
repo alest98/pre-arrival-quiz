@@ -34,3 +34,8 @@ export function finalScore(items: { score: number; weight: number }[]): number {
 export function isPassed(score: number): boolean {
   return score >= PASS_SCORE - TOLERANCE;
 }
+
+/** For display only: stored scores keep full precision. */
+export function roundTo(value: number, decimals: number): number {
+  return Number(value.toFixed(decimals));
+}

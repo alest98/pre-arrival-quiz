@@ -1,6 +1,7 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify';
 import { z } from 'zod';
+import { guestResults, mostMissed } from './analytics.ts';
 import { getAttempt, retakeAttempt, startAttempt, submitAttempt } from './attempts.ts';
 import { type BuildDeps, buildBank, type LlmGenerator, type Log } from './banks/build.ts';
 import { saveBuilding } from './banks/store.ts';
@@ -93,6 +94,14 @@ export function buildApp(
     const { attemptId, created } = retakeAttempt(deps, request.params.id);
     return reply.status(created ? 201 : 200).send(getAttempt(db, attemptId));
   });
+
+  app.get<WithId>('/v1/buildings/:id/attempts', staff, async (request) =>
+    guestResults(db, request.params.id),
+  );
+
+  app.get<WithId>('/v1/buildings/:id/most-missed', staff, async (request) =>
+    mostMissed(db, request.params.id),
+  );
 
   return app;
 }
