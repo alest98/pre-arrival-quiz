@@ -1,4 +1,6 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { guestResults, mostMissed } from './analytics.ts';
@@ -21,6 +23,8 @@ const AttemptBody = z.object({
 const SubmitBody = z.object({
   answers: z.array(z.object({ questionId: z.string(), selected: z.array(z.string()) })),
 });
+
+const QUIZ_PAGE = readFileSync(join(import.meta.dirname, 'quiz.html'), 'utf8');
 
 type WithId = { Params: { id: string } };
 
@@ -81,8 +85,12 @@ export function buildApp(
 
   app.post('/v1/attempts', staff, async (request, reply) => {
     const { attemptId, created } = startAttempt(deps, parse(AttemptBody, request.body));
-    return reply.status(created ? 201 : 200).send(getAttempt(db, attemptId));
+    const quizUrl = `${request.protocol}://${request.host}/quiz/${attemptId}`;
+    return reply.status(created ? 201 : 200).send({ ...getAttempt(db, attemptId), quizUrl });
   });
+
+  // The page is the same for everyone: it reads the attempt ID from its own address.
+  app.get('/quiz/:id', (_request, reply) => reply.type('text/html; charset=utf-8').send(QUIZ_PAGE));
 
   app.get<WithId>('/v1/attempts/:id', async (request) => getAttempt(db, request.params.id));
 

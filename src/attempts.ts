@@ -22,6 +22,7 @@ interface AttemptHeader {
   attemptId: string;
   building: string;
   number: number;
+  maxAttempts: number;
 }
 
 interface QuestionView {
@@ -127,7 +128,12 @@ export function submitAttempt(deps: Deps, attemptId: string, answers: Answer[]):
 
 export function getAttempt(db: DatabaseSync, attemptId: string): AttemptView {
   const attempt = readAttempt(db, attemptId);
-  const header = { attemptId, building: attempt.building, number: attempt.number };
+  const header = {
+    attemptId,
+    building: attempt.building,
+    number: attempt.number,
+    maxAttempts: MAX_ATTEMPTS,
+  };
   const questions = readQuestions(db, attemptId);
   if (attempt.status === 'active') {
     return {

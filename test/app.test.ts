@@ -55,7 +55,10 @@ test.each(['harbor-lofts', 'pine-court'])('full flow for %s, without an LLM', as
   expect(started).toMatchObject({ status: 201, body: { number: 1, status: 'active' } });
   const { attemptId } = started.body;
   expect(await start(id)).toEqual({ status: 200, body: started.body });
-  expect(await call('GET', `/v1/attempts/${attemptId}`)).toEqual({ status: 200, body: started.body });
+  const { quizUrl, ...attempt } = started.body;
+  expect(quizUrl).toBe(`http://localhost:80/quiz/${attemptId}`);
+  expect(attempt).toMatchObject({ maxAttempts: 3 });
+  expect(await call('GET', `/v1/attempts/${attemptId}`)).toEqual({ status: 200, body: attempt });
   expect(JSON.stringify(started.body)).not.toMatch(/"correct"|"rule"|"source"/);
   expect(started.body.questions.map((q: { weight: number }) => q.weight)).toEqual([
     1, 1.1, 1.21, 1.331, 1.4641, 1.6105,
@@ -66,6 +69,16 @@ test.each(['harbor-lofts', 'pine-court'])('full flow for %s, without an LLM', as
   expect(submitted).toMatchObject({ status: 200, body: { finalScore: 4, passed: true } });
   expect(await call('GET', `/v1/attempts/${attemptId}`)).toEqual(submitted);
   expect(await start(id)).toMatchObject({ status: 409, body: { error: { code: 'ALREADY_PASSED' } } });
+});
+
+test('the guest page is served without the staff key and holds no quiz data', async () => {
+  await setUp();
+  const { attemptId } = (await start()).body;
+  const page = await app.inject({ url: `/quiz/${attemptId}` });
+  expect(page.statusCode).toBe(200);
+  expect(page.headers['content-type']).toBe('text/html; charset=utf-8');
+  expect(page.body).toMatch(/^<!doctype html>/i);
+  expect(page.body).not.toContain(attemptId);
 });
 
 test('a guest who failed can retake through the link', async () => {

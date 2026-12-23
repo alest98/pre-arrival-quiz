@@ -1,6 +1,6 @@
 # Pre-arrival quiz: design
 
-Status: approved. Sections 5.1 and 5.6 were refined while planning; 5.1, 5.6, 9 and 10 after the final code review. Items marked **[call]** are details settled while writing this document, not discussed beforehand.
+Status: approved. Sections 5.1 and 5.6 were refined while planning; 5.1, 5.6, 9 and 10 after the final code review. The guest page (section 9.1) was added at the end. Items marked **[call]** are details settled while writing this document, not discussed beforehand.
 
 ## 1. Intent
 
@@ -16,7 +16,7 @@ This is a take-home challenge of about four hours, reviewed asynchronously. The 
 - Keep working when the LLM is slow, broken or not configured.
 - Let the front desk compare results across guests.
 
-**Non-goals:** web UI, guest accounts, job queue, automatic polling for rules changes, Langfuse, multi-server deployment.
+**Non-goals:** staff web pages, guest accounts, job queue, automatic polling for rules changes, Langfuse, multi-server deployment.
 
 **Anti-goals**
 
@@ -312,6 +312,17 @@ Staff routes require an `X-Staff-Key` header and return 401 `UNAUTHORIZED` witho
 ```
 
 `NOT_ENOUGH_QUESTIONS` reports how many questions were valid, how many are required, why others were rejected, and what to do: add specific rules or check the LLM settings.
+
+### 9.1 Guest page
+
+`GET /quiz/:id` serves one static HTML page that uses the guest endpoints above. It has no framework, build step or extra dependencies. `POST /v1/attempts` also returns its address as `quizUrl`, and every attempt includes `maxAttempts`.
+
+- Single-answer questions use radio buttons and multiple-answer ones use checkboxes.
+- Submitting with unanswered questions asks for confirmation first.
+- The result shows the score and, for each miss, the guest's answer, the correct answer and the rule.
+- After failing, "Try again" opens the retake or explains why there is none, in words meant for the guest.
+- Question text is always inserted as plain text, never as HTML.
+- Scoring and limits stay on the server. Answers not yet submitted are lost on reload.
 
 ## 10. Analytics
 

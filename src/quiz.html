@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>House rules quiz</title>
+<style>
+  :root {
+    --ink: #1f2328; --muted: #5c636b; --line: #d5d9de; --paper: #fff; --back: #f4f5f6;
+    --accent: #1d5c4d; --good: #1d6b3a; --bad: #a3341f;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--back); color: var(--ink); font: 1rem/1.5 system-ui, sans-serif; }
+  main { max-width: 42rem; margin: 0 auto; padding: 2rem 1rem 4rem; }
+  h1 { margin: 0; font-size: 1.6rem; line-height: 1.25; }
+  h1:focus { outline: none; }
+  h2 { margin: 2rem 0 .75rem; font-size: 1.15rem; }
+  .muted { color: var(--muted); margin: .25rem 0 1.5rem; }
+  .card { background: var(--paper); border: 1px solid var(--line); border-radius: 8px; margin: 0 0 1rem; padding: 1rem 1.25rem; }
+  legend { float: left; width: 100%; padding: 0; font-weight: 600; }
+  .hint { clear: both; margin: 0 0 .5rem; color: var(--muted); font-size: .9rem; }
+  label { display: flex; gap: .65rem; align-items: flex-start; padding: .5rem 0; cursor: pointer; }
+  input { flex: none; width: 1.15rem; height: 1.15rem; margin: .2rem 0 0; accent-color: var(--accent); }
+  button { padding: .7rem 1.4rem; border: 0; border-radius: 6px; background: var(--accent); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+  button:disabled { opacity: .6; cursor: default; }
+  button:focus-visible, input:focus-visible { outline: 3px solid #8fbfb1; outline-offset: 2px; }
+  .score { margin: .5rem 0; font-size: 1.25rem; font-weight: 600; }
+  .passed { color: var(--good); }
+  .failed, [role="alert"] { color: var(--bad); }
+  .card p { margin: .4rem 0; }
+  .rule { border-top: 1px solid var(--line); padding-top: .6rem; }
+</style>
+</head>
+<body>
+<main id="app"><p>Loading your quiz…</p></main>
+<noscript>This quiz needs JavaScript.</noscript>
+<script type="module">
+const app = document.querySelector('#app');
+const attemptUrl = `/v1/attempts/${location.pathname.split('/').pop()}`;
+
+// The API words these for staff, so the guest gets their own version.
+const NO_RETAKE = {
+  ALREADY_PASSED: 'You have already passed this quiz.',
+  ATTEMPT_LIMIT_REACHED: 'You have used all your attempts. The front desk can go over these rules with you.',
+  NO_NEW_QUESTIONS: 'There are no new questions left for you. The front desk can go over these rules with you.',
+  BANK_NOT_READY: 'The house rules are being updated. Please try again later.',
+};
+const CONNECTION_PROBLEM = 'We could not reach the server. Check your connection and try again.';
+
+/** Creates an element. Text is never parsed as HTML. */
+function el(tag, props = {}, ...children) {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children);
+  return node;
+}
+
+async function api(url, body) {
+  const options = body && {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  };
+  const response = await fetch(url, options);
+  const data = await response.json();
+  if (!response.ok) throw Object.assign(new Error(data.error.message), { code: data.error.code });
+  return data;
+}
+
+/** Runs an action once at a time and shows its error next to the button. */
+function onPress(button, alert, action) {
+  return async () => {
+    button.disabled = true;
+    alert.textContent = '';
+    try {
+      await action();
+    } catch (error) {
+      alert.textContent = NO_RETAKE[error.code] ?? (error.code ? error.message : CONNECTION_PROBLEM);
+      button.hidden = error.code in NO_RETAKE;
+    }
+    button.disabled = false;
+  };
+}
+
+function show(quiz) {
+  const heading = el('h1', { tabIndex: -1 }, `${quiz.building} house rules`);
+  const attempt = `Attempt ${quiz.number} of ${quiz.maxAttempts}`;
+  document.title = `${quiz.building} house rules quiz`;
+  const content = quiz.status === 'active' ? questionForm(quiz) : result(quiz);
+  app.replaceChildren(heading, el('p', { className: 'muted' }, attempt), ...content);
+  return heading;
+}
+
+function questionForm(quiz) {
+  const form = el('form', {}, ...quiz.questions.map(questionField));
+  const button = el('button', {}, 'Submit answers');
+  const alert = el('p');
+  alert.setAttribute('role', 'alert');
+
+  const submit = onPress(button, alert, async () => {
+    const chosen = new FormData(form);
+    const answers = quiz.questions.map(({ questionId }) => ({
+      questionId,
+      selected: chosen.getAll(questionId),
+    }));
+    const empty = answers.filter((answer) => answer.selected.length === 0).length;
+    const warning = `${empty} of ${answers.length} questions have no answer and will score 0. Submit anyway?`;
+    if (empty > 0 && !confirm(warning)) return;
+    show(await api(`${attemptUrl}/submit`, { answers })).focus();
+    scrollTo(0, 0);
+  });
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    submit();
+  });
+  form.append(button, alert);
+  return [form];
+}
+
+function questionField(question) {
+  const single = question.type === 'single';
+  return el(
+    'fieldset',
+    { className: 'card' },
+    el('legend', {}, `${question.position}. ${question.text}`),
+    el('p', { className: 'hint' }, single ? 'Choose one' : 'Choose all that apply'),
+    ...question.options.map((option) =>
+      el(
+        'label',
+        {},
+        el('input', { type: single ? 'radio' : 'checkbox', name: question.questionId, value: option.id }),
+        el('span', {}, option.text),
+      ),
+    ),
+  );
+}
+
+function result(quiz) {
+  const missed = quiz.questions.filter((question) => question.missed);
+  const nodes = [
+    el(
+      'p',
+      { className: `score ${quiz.passed ? 'passed' : 'failed'}` },
+      `${quiz.passed ? 'Passed' : 'Not passed yet'}: ${quiz.percent}%`,
+    ),
+    el('p', {}, quiz.passed ? 'Thank you. We look forward to your stay.' : 'This does not affect your check-in.'),
+  ];
+  if (missed.length > 0) nodes.push(el('h2', {}, 'Rules to read again'), ...missed.map(missedCard));
+  if (!quiz.passed) nodes.push(...retake());
+  return nodes;
+}
+
+function missedCard(question) {
+  const texts = (ids) =>
+    question.options.filter((option) => ids.includes(option.id)).map((option) => option.text).join('; ');
+  return el(
+    'section',
+    { className: 'card' },
+    el('p', {}, el('strong', {}, question.text)),
+    el('p', {}, `Your answer: ${texts(question.selected) || 'none'}`),
+    el('p', {}, `Correct answer: ${texts(question.correct)}`),
+    el('p', { className: 'rule' }, `House rule: ${question.rule.join(' ')}`),
+  );
+}
+
+function retake() {
+  const button = el('button', { type: 'button' }, 'Try again');
+  const alert = el('p');
+  alert.setAttribute('role', 'alert');
+  button.addEventListener(
+    'click',
+    onPress(button, alert, async () => {
+      const next = await api(`${attemptUrl}/retake`, {});
+      location.assign(`/quiz/${next.attemptId}`);
+    }),
+  );
+  return [button, alert];
+}
+
+try {
+  show(await api(attemptUrl));
+} catch (error) {
+  const message =
+    error.code === 'ATTEMPT_NOT_FOUND'
+      ? 'This quiz link is not valid. Please check the link you received.'
+      : CONNECTION_PROBLEM;
+  app.replaceChildren(el('h1', {}, 'We could not open your quiz'), el('p', {}, message));
+}
+</script>
+</body>
+</html>

@@ -21,7 +21,7 @@ X-Staff-Key: {{staffKey}}
 POST {{host}}/v1/buildings/harbor-lofts/banks
 X-Staff-Key: {{staffKey}}
 
-### Staff: start a guest's quiz; attemptId is the guest's private link. Expect 201
+### Staff: start a guest's quiz; open the returned quizUrl in a browser to take it there. Expect 201
 # @name start
 POST {{host}}/v1/attempts
 X-Staff-Key: {{staffKey}}

@@ -31,6 +31,8 @@ npm start       # the API on port 3000
 
 Run the calls in [quiz.http](quiz.http) from top to bottom, for example with the REST Client extension for VS Code. They cover both buildings, and each states the status to expect.
 
+**To take the quiz in a browser,** run the calls up to "start a guest's quiz" and open the `quizUrl` it returns. The page shows the questions, the result with the rules behind each miss, and a "Try again" button after failing.
+
 To use published rules, set a building's `rulesUrl` to the **raw** file, such as `https://raw.githubusercontent.com/alest98/pre-arrival-quiz/main/docs/house-rules-pine-court.md`.
 
 **With an LLM.** The app runs without one, using simpler fallback questions. To turn it on, set these in `.env` for any OpenAI-compatible API:
@@ -50,6 +52,7 @@ Set `LLM_MODEL` to a model that can reply in JSON, and restart. `LLM_VERIFIER_MO
 | `PUT /v1/buildings/:id` | Staff | Set a building's name and rules URL |
 | `POST /v1/buildings/:id/banks` | Staff | Build the question bank |
 | `POST /v1/attempts` | Staff | Start a guest's quiz |
+| `GET /quiz/:id` | Guest | The quiz page |
 | `GET /v1/attempts/:id` | Guest | Open or reload the quiz, or see the result |
 | `POST /v1/attempts/:id/submit` | Guest | Submit answers |
 | `POST /v1/attempts/:id/retake` | Guest | Try again after failing |
@@ -87,9 +90,10 @@ Staff routes need the `X-Staff-Key` header. Request and response examples, the d
 
 ## NOT BUILT
 
-- **Web UI:** optional in the brief; `quiz.http` shows the flow instead.
+- **Staff pages:** guests have a small web page, but staff use the API. A staff page would need a login.
+- **Saving answers as the guest goes:** reloading keeps the questions, but answers not yet submitted are lost.
 - **Guest accounts:** a booking reference identifies the guest.
-- **Sending the quiz:** staff get the attempt ID, and delivering the link is left to existing guest messages.
+- **Sending the quiz:** staff get the link, and delivering it is left to existing guest messages.
 - **Job queue:** building a bank holds the request open while the LLM works.
 - **Automatic checks for changed rules:** staff trigger each rebuild.
 - **LLM tracing (Langfuse):** calls are logged with model, duration and outcome.
@@ -105,6 +109,7 @@ Staff routes need the `X-Staff-Key` header. Request and response examples, the d
 - The second LLM check reduces unsupported questions but cannot guarantee there are none. In the last real run, each building got 16 LLM questions in about 3 seconds. Compared with the rules, 31 of the 32 were right. The wrong one asks which vehicles can't use the garage and marks "taller than 2.5 m" as incorrect, although the limit is 2.0 m. In an earlier run, the check did catch a wrong answer about the day Pine Court's pool closes.
 - The LLM writes few multiple-answer questions: one of those 32. Some banks have none, and fallback questions never do.
 - Some Markdown, such as tables, is not cleaned up in question text.
+- The quiz page has no automated tests in this repository beyond being served. It was checked in a real browser with a one-off script.
 - Automated tests use simulated LLM replies, including malformed ones, timeouts and disagreements between the two checks. Real output was checked in a few runs on one provider.
 
 ## AI LOG
@@ -130,7 +135,7 @@ Built with Claude Code (Claude Opus 5.6), in this order: design discussion, writ
 **Who checked what**
 
 - I reviewed the design before any code was written, asked for changes to it, and approved the spec and the plan.
-- The AI ran the tests and the documented HTTP calls, and compared the 32 LLM questions from the last run with the house rules.
+- The AI ran the tests, the documented HTTP calls and the quiz page in a browser, and compared the 32 LLM questions from the last run with the house rules.
 
 ## TIME SPENT
 
