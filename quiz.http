@@ -1,0 +1,94 @@
+# The whole flow, top to bottom. Works with the "REST Client" extension for VS Code,
+# which fills in IDs from earlier responses. Start `npm run rules` and `npm start` first.
+# Guest references are fixed, so use a new database file to run it again from the start.
+
+@host = http://localhost:3000
+@rules = http://127.0.0.1:4000
+@staffKey = dev
+
+### Staff: add Harbor Lofts. Expect 200
+PUT {{host}}/v1/buildings/harbor-lofts
+X-Staff-Key: {{staffKey}}
+Content-Type: application/json
+
+{ "name": "Harbor Lofts", "rulesUrl": "{{rules}}/house-rules-harbor-lofts.md" }
+
+### Staff: build its question bank. Expect 201
+POST {{host}}/v1/buildings/harbor-lofts/banks
+X-Staff-Key: {{staffKey}}
+
+### Staff: build again with unchanged rules, same bank. Expect 200
+POST {{host}}/v1/buildings/harbor-lofts/banks
+X-Staff-Key: {{staffKey}}
+
+### Staff: start a guest's quiz; attemptId is the guest's private link. Expect 201
+# @name start
+POST {{host}}/v1/attempts
+X-Staff-Key: {{staffKey}}
+Content-Type: application/json
+
+{ "buildingId": "harbor-lofts", "guestRef": "BK-1042" }
+
+### Guest: open or reload the quiz, same questions. Expect 200
+# @name quiz
+GET {{host}}/v1/attempts/{{start.response.body.attemptId}}
+
+### Guest: answer "don't know" to everything, which scores 0 and fails. Expect 200
+POST {{host}}/v1/attempts/{{start.response.body.attemptId}}/submit
+Content-Type: application/json
+
+{ "answers": [
+  { "questionId": "{{quiz.response.body.questions[0].questionId}}", "selected": [] },
+  { "questionId": "{{quiz.response.body.questions[1].questionId}}", "selected": [] },
+  { "questionId": "{{quiz.response.body.questions[2].questionId}}", "selected": [] },
+  { "questionId": "{{quiz.response.body.questions[3].questionId}}", "selected": [] },
+  { "questionId": "{{quiz.response.body.questions[4].questionId}}", "selected": [] },
+  { "questionId": "{{quiz.response.body.questions[5].questionId}}", "selected": [] }
+] }
+
+### Guest: submit again, same result as before. Expect 200
+POST {{host}}/v1/attempts/{{start.response.body.attemptId}}/submit
+Content-Type: application/json
+
+{ "answers": [] }
+
+### Guest: retake after failing, missed questions first. Expect 201
+# @name retake
+POST {{host}}/v1/attempts/{{start.response.body.attemptId}}/retake
+
+### Guest: submit with a question missing. Expect 422
+POST {{host}}/v1/attempts/{{retake.response.body.attemptId}}/submit
+Content-Type: application/json
+
+{ "answers": [
+  { "questionId": "{{retake.response.body.questions[0].questionId}}", "selected": ["a"] }
+] }
+
+### Staff: every guest's result and missed questions. Expect 200
+GET {{host}}/v1/buildings/harbor-lofts/attempts
+X-Staff-Key: {{staffKey}}
+
+### Staff: most-missed questions. Expect 200
+GET {{host}}/v1/buildings/harbor-lofts/most-missed
+X-Staff-Key: {{staffKey}}
+
+### Staff route without the key. Expect 401
+GET {{host}}/v1/buildings/harbor-lofts/most-missed
+
+### Staff: add Pine Court, which is written as prose. Expect 200
+PUT {{host}}/v1/buildings/pine-court
+X-Staff-Key: {{staffKey}}
+Content-Type: application/json
+
+{ "name": "Pine Court", "rulesUrl": "{{rules}}/house-rules-pine-court.md" }
+
+### Staff: build its question bank, no code changes. Expect 201
+POST {{host}}/v1/buildings/pine-court/banks
+X-Staff-Key: {{staffKey}}
+
+### Staff: start a guest's quiz there. Expect 201
+POST {{host}}/v1/attempts
+X-Staff-Key: {{staffKey}}
+Content-Type: application/json
+
+{ "buildingId": "pine-court", "guestRef": "BK-2001" }

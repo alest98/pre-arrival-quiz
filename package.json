@@ -9,7 +9,8 @@
   "scripts": {
     "start": "node --env-file-if-exists=.env src/main.ts",
     "test": "node scripts/test.ts",
-    "typecheck": "tsc -p ."
+    "typecheck": "tsc -p .",
+    "rules": "node scripts/serve-rules.ts"
   },
   "dependencies": {
     "fastify": "^5.12.10",
