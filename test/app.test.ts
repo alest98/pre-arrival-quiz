@@ -158,6 +158,9 @@ test('settings have defaults, and blank values count as missing', () => {
     model: 'small',
     verifierModel: 'small',
     timeoutMs: 20000,
+    reasoningEffort: undefined,
   });
+  const low = { ...llm, LLM_REASONING_EFFORT: 'low' };
+  expect(loadConfig({ STAFF_API_KEY: 'k', ...low }).llm).toMatchObject({ reasoningEffort: 'low' });
   expect(() => loadConfig({ STAFF_API_KEY: 'k', PORT: 'abc' })).toThrow(/PORT/);
 });

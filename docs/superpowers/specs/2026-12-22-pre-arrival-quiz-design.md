@@ -95,7 +95,7 @@ Staff trigger this and wait for the response.
 
 Ask for 18 questions. Each has the question text, 4 options, 1 to 3 correct options and 1 to 3 cited passage numbers. The prompt asks for some multiple-answer questions, for wrong options that the rules contradict, and treats the rules as data, not instructions.
 
-Each LLM call has a 20-second timeout and one retry. Timeouts, network errors, 429, 5xx and unreadable JSON are retried **[call]**.
+Each LLM call has a 20-second timeout and one retry. Timeouts, network errors, 429, 5xx and unreadable JSON are retried **[call]**. So is a 400 with the code `json_validate_failed`, which means the provider rejected the model's own output.
 
 ### 5.4 Check in code
 
@@ -141,7 +141,7 @@ Restrictions such as "no pets" are left out, because their wrong options would h
 
 ### 5.7 Publish
 
-- Keep at most 16 LLM questions. If there are fewer than 14, top up to 14 from the fallback.
+- Keep at most 16 LLM questions, spread across sections. If there are fewer than 14, top up to 14 from the fallback.
 - 14 is a target. Never invent questions to reach it.
 - With 6 or more, save the bank and its questions in one transaction. LLM options are shuffled once here, and every guest sees the same option order **[call]**.
 - With fewer than 6, save no bank and return `NOT_ENOUGH_QUESTIONS`.
@@ -331,7 +331,7 @@ Figures are calculated from submitted attempts on the current bank. There are no
 
 ## 11. Configuration and operations
 
-Names in `.env.example`, never values: `STAFF_API_KEY` (required), `DATABASE_PATH`, `PORT`, `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`, `LLM_VERIFIER_MODEL` (defaults to `LLM_MODEL`), `LLM_TIMEOUT_MS` (defaults to 20000).
+Names in `.env.example`, never values: `STAFF_API_KEY` (required), `DATABASE_PATH`, `PORT`, `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`, `LLM_VERIFIER_MODEL` (defaults to `LLM_MODEL`), `LLM_TIMEOUT_MS` (defaults to 20000), `LLM_REASONING_EFFORT` (sent only when set).
 
 The LLM counts as configured when the base URL and model are set, so a local model needs no key. Without them, the app uses the fallback and logs that it did.
 

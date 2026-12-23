@@ -79,7 +79,7 @@ export async function buildBank(
 
   const passages = splitPassages(rules.text);
   const { questions: llm, rejected } = await generateWithLlm(deps, passages, rules.text);
-  const questions = topUp(llm.slice(0, MAX_QUESTIONS), fallbackQuestions(passages));
+  const questions = topUp(spreadAcrossSections(llm, MAX_QUESTIONS), fallbackQuestions(passages));
   if (questions.length < MIN_QUESTIONS) {
     log.warn({ buildingId, valid: questions.length, rejected }, 'not enough questions');
     throw new AppError(

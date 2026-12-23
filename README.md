@@ -31,7 +31,7 @@ npm start       # the API on port 3000
 
 Run the calls in [quiz.http](quiz.http) from top to bottom, for example with the REST Client extension for VS Code. They cover both buildings, and each states the status to expect.
 
-To use published rules, set a building's `rulesUrl` to the **raw** file, such as `https://raw.githubusercontent.com/<user>/<repo>/<branch>/docs/house-rules-pine-court.md`.
+To use published rules, set a building's `rulesUrl` to the **raw** file, such as `https://raw.githubusercontent.com/alest98/pre-arrival-quiz/main/docs/house-rules-pine-court.md`.
 
 **With an LLM.** The app runs without one, using simpler fallback questions. To turn it on, set these in `.env` for any OpenAI-compatible API:
 
@@ -41,7 +41,7 @@ To use published rules, set a building's `rulesUrl` to the **raw** file, such as
 | OpenRouter | `https://openrouter.ai/api/v1` | needed |
 | Ollama (local) | `http://localhost:11434/v1` | leave empty |
 
-Set `LLM_MODEL` to a model that can reply in JSON, and restart. `LLM_VERIFIER_MODEL` can name a different model for the second check. If a bank already exists for the same rules, rebuild it by sending `{ "force": true }`; this works until its first attempt.
+Set `LLM_MODEL` to a model that can reply in JSON, and restart. `LLM_VERIFIER_MODEL` can name a different model for the second check. It was tested on Groq with `openai/gpt-oss-120b` writing, `openai/gpt-oss-20b` checking and `LLM_REASONING_EFFORT=low`. Without that last setting, the first model spent its whole reply reasoning and returned no questions. If a bank already exists for the same rules, rebuild it by sending `{ "force": true }`; this works until its first attempt.
 
 ### API
 
@@ -94,6 +94,7 @@ Staff routes need the `X-Staff-Key` header. Request and response examples, the d
 - **Automatic checks for changed rules:** staff trigger each rebuild.
 - **LLM tracing (Langfuse):** calls are logged with model, duration and outcome.
 - **Fallback questions about restrictions** such as "no pets": their wrong options would have to be invented.
+- **Staff review of questions:** nobody approves a bank before guests see it. This is what I would build next, because the LLM checks still let some bad questions through (see below).
 - **Fallback questions in every format:** it reads 12-hour times and prices in $, € and £. Rules with 24-hour times or other currencies need the LLM.
 
 **Still a proof of concept**
@@ -101,9 +102,10 @@ Staff routes need the `X-Staff-Key` header. Request and response examples, the d
 - Anyone with a guest's link can answer, and links do not expire. A mistyped booking reference counts as a new guest, and results are per booking, not per person.
 - All staff share one key. There are no roles, rate limits or audit log.
 - SQLite means a single server.
-- The second LLM check reduces unsupported questions but cannot guarantee there are none.
+- The second LLM check reduces unsupported questions but cannot guarantee there are none. In the last real run, each building got 16 LLM questions in about 3 seconds. Compared with the rules, 31 of the 32 were right. The wrong one asks which vehicles can't use the garage and marks "taller than 2.5 m" as incorrect, although the limit is 2.0 m. In an earlier run, the check did catch a wrong answer about the day Pine Court's pool closes.
+- The LLM writes few multiple-answer questions: one of those 32. Some banks have none, and fallback questions never do.
 - Some Markdown, such as tables, is not cleaned up in question text.
-- **Real LLM output has not been tested.** The LLM code is tested only against simulated replies, including malformed ones, timeouts and disagreements between the two checks.
+- Automated tests use simulated LLM replies, including malformed ones, timeouts and disagreements between the two checks. Real output was checked in a few runs on one provider.
 
 ## AI LOG
 
@@ -121,6 +123,8 @@ Built with Claude Code (Claude Opus 5.6), in this order: design discussion, writ
 - `$1,000` was read as `$1`. Found on re-reading, then fixed with a test.
 - The most-missed ranking was sorted wrongly because of an ambiguous SQL name. A test caught it.
 - A separate AI review of the finished code found no critical problems. It did find that the fallback could ask identical questions with different answers when a section repeats a sentence, and could repeat a fact the LLM had already covered. Both were fixed with tests, along with four smaller problems.
+- The first real LLM run failed, and the log did not say why. The app now logs the provider's error code and retries rejected JSON.
+- The second LLM check first rejected 16 of 18 mostly good questions, because its prompt did not say that a different price or time counts as contradicted.
 - Vitest failed in VS Code terminals on Windows because of a lowercase drive letter. The first fix did not work; `scripts/test.ts` does.
 
 **Checked by hand:** _to be completed by Alejandro_

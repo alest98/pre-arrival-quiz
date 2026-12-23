@@ -180,3 +180,14 @@ test('a rules URL changed during a build does not bring the old rules back', asy
   await expect(building).rejects.toThrow(failure(409, 'RULES_URL_CHANGED'));
   expect(currentBank(deps.db, 'harbor-lofts')).toBeUndefined();
 });
+
+test('the cap of 16 keeps every section', async () => {
+  const questions = llmQuestions(18);
+  for (const q of questions.slice(0, 17)) q.section = 'Early';
+  questions[17]!.section = 'Last';
+  useLlm(questions);
+  await build();
+  const kept = currentBank(deps.db, 'harbor-lofts')!.questions;
+  expect(kept).toHaveLength(16);
+  expect(kept.map((q) => q.section)).toContain('Last');
+});

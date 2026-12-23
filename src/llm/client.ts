@@ -28,9 +28,11 @@ const Completion = z.object({
   choices: z.array(z.object({ message: z.object({ content: z.string() }) })).min(1),
 });
 
+const ProviderError = z.object({ error: z.object({ code: z.string() }) });
+
 /** Client for any OpenAI-compatible chat API. */
 export function createLlmClient(
-  config: Pick<LlmConfig, 'baseUrl' | 'apiKey' | 'timeoutMs'>,
+  config: Pick<LlmConfig, 'baseUrl' | 'apiKey' | 'timeoutMs' | 'reasoningEffort'>,
   log: Log,
 ): LlmClient {
   async function askOnce<T>(input: Parameters<LlmClient['json']>[0] & { schema: z.ZodType<T> }) {
@@ -43,6 +45,7 @@ export function createLlmClient(
       body: JSON.stringify({
         model: input.model,
         temperature: 0.2,
+        ...(config.reasoningEffort && { reasoning_effort: config.reasoningEffort }),
         response_format: { type: 'json_object' },
         messages: [
           { role: 'system', content: input.system },
@@ -51,10 +54,7 @@ export function createLlmClient(
       }),
       signal: AbortSignal.timeout(config.timeoutMs),
     });
-    if (!response.ok) {
-      const retryable = response.status === 429 || response.status >= 500;
-      throw new LlmError(`LLM answered with status ${response.status}`, retryable);
-    }
+    if (!response.ok) throw await rejection(response);
     const { choices } = Completion.parse(await response.json());
     return input.schema.parse(extractJson(choices[0]!.message.content));
   }
@@ -80,6 +80,16 @@ export function createLlmClient(
       }
     },
   };
+}
+
+/** Reports the provider's error code but not its message, which may repeat part of the key. */
+async function rejection(response: Response): Promise<LlmError> {
+  const body = ProviderError.safeParse(await response.json().catch(() => undefined));
+  const code = body.success ? body.data.error.code : undefined;
+  const retryable =
+    response.status === 429 || response.status >= 500 || code === 'json_validate_failed';
+  const suffix = code ? ` (${code})` : '';
+  return new LlmError(`LLM answered with status ${response.status}${suffix}`, retryable);
 }
 
 /** Models often wrap JSON in a Markdown fence or add a sentence around it. */

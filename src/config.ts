@@ -14,6 +14,7 @@ const Env = z.object({
   LLM_MODEL: optional,
   LLM_VERIFIER_MODEL: optional,
   LLM_TIMEOUT_MS: wholeNumber(20_000),
+  LLM_REASONING_EFFORT: optional,
 });
 
 export interface LlmConfig {
@@ -22,6 +23,8 @@ export interface LlmConfig {
   model: string;
   verifierModel: string;
   timeoutMs: number;
+  /** Sent only when set, because not every API accepts it. */
+  reasoningEffort: string | undefined;
 }
 
 export interface Config {
@@ -47,6 +50,7 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
           model: e.LLM_MODEL,
           verifierModel: e.LLM_VERIFIER_MODEL ?? e.LLM_MODEL,
           timeoutMs: e.LLM_TIMEOUT_MS,
+          reasoningEffort: e.LLM_REASONING_EFFORT,
         }
       : undefined;
   return { staffKey: e.STAFF_API_KEY, databasePath: e.DATABASE_PATH, port: e.PORT, llm };

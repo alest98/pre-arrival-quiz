@@ -35,12 +35,12 @@ afterEach(() => {
 });
 
 const log = { info: vi.fn(), warn: vi.fn() };
-const ask = (apiKey?: string, timeoutMs = 2000) => {
+const ask = (apiKey?: string, timeoutMs = 2000, reasoningEffort?: string) => {
   const { port } = server.address() as AddressInfo;
   const baseUrl = `http://127.0.0.1:${port}/v1`;
   const schema = z.object({ ok: z.boolean() });
   const input = { model: 'small', system: 'Be brief.', user: 'Go.', schema };
-  return createLlmClient({ baseUrl, apiKey, timeoutMs }, log).json(input);
+  return createLlmClient({ baseUrl, apiKey, timeoutMs, reasoningEffort }, log).json(input);
 };
 const good: Reply = { content: '{"ok":true}' };
 
@@ -79,6 +79,10 @@ test.each<[string, Reply]>([
   ['invalid JSON', { content: '{"ok":' }],
   ['unexpected shape', { content: '{"ok":"maybe"}' }],
   ['reply without choices', { body: '{}' }],
+  [
+    'output the provider rejected as invalid JSON',
+    { status: 400, body: '{"error":{"code":"json_validate_failed"}}' },
+  ],
   ['timeout', { ...good, delayMs: 400 }],
 ])('retries once after: %s', async (_name, first) => {
   replies = [first, good];
@@ -99,4 +103,19 @@ test('does not retry a rejected key, and never logs it', async () => {
   const logged = JSON.stringify([log.info.mock.calls, log.warn.mock.calls]);
   expect(logged).toContain('small');
   expect(logged).not.toContain('secret-key');
+});
+
+test('sends the reasoning effort only when it is set', async () => {
+  replies = [good, good];
+  await ask();
+  await ask(undefined, 2000, 'low');
+  expect(requests[0]!.body).not.toHaveProperty('reasoning_effort');
+  expect(requests[1]!.body).toMatchObject({ reasoning_effort: 'low' });
+});
+
+test("reports the provider's error code, and does not retry other bad requests", async () => {
+  const error = { code: 'model_not_found', message: 'Bad key secret-key' };
+  replies = [{ status: 400, body: JSON.stringify({ error }) }];
+  await expect(ask()).rejects.toThrow('LLM answered with status 400 (model_not_found)');
+  expect(requests).toHaveLength(1);
 });
