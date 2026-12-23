@@ -133,7 +133,10 @@ export function getAttempt(db: DatabaseSync, attemptId: string): AttemptView {
     return {
       ...header,
       status: 'active',
-      questions: questions.map(({ correct: _correct, passages: _passages, ...q }) => q),
+      questions: questions.map(({ correct: _correct, passages: _passages, ...q }) => ({
+        ...q,
+        weight: round(q.weight, 4),
+      })),
     };
   }
   const answers = db
@@ -149,6 +152,7 @@ export function getAttempt(db: DatabaseSync, attemptId: string): AttemptView {
     passed: attempt.passed === 1,
     questions: questions.map(({ passages, ...q }, i) => ({
       ...q,
+      weight: round(q.weight, 4),
       score: round(answers[i]!.score as number),
       missed: answers[i]!.missed === 1,
       selected: JSON.parse(answers[i]!.selected as string),
@@ -301,6 +305,6 @@ function alreadyPassed(): AppError {
   return new AppError(409, 'ALREADY_PASSED', 'This guest has already passed the quiz.');
 }
 
-function round(value: number): number {
-  return Math.round(value * 100) / 100;
+function round(value: number, decimals = 2): number {
+  return Number(value.toFixed(decimals));
 }
